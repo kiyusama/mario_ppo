@@ -6,13 +6,17 @@ import numpy as np
 import gymnasium as gym
 import gym_super_mario_bros
 from gym_super_mario_bros.actions import COMPLEX_MOVEMENT
-from gymnasium.wrappers import FrameStackObservation, GrayscaleObservation, ResizeObservation
+from gymnasium.wrappers import (
+    FrameStackObservation,
+    GrayscaleObservation,
+    MaxAndSkipObservation,
+    ResizeObservation,
+)
 from nes_py.wrappers import JoypadSpace
 
 from mario_ppo.model import ActorCriticCNN
 from mario_ppo.buffer import RolloutBuffer
 
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 WIDTH = 84
 HEIGHT = 84
@@ -20,22 +24,26 @@ NUM_FRAMES = 4
 
 # ハイパーパラメータ
 SEED = 123
-TOTAL_STEPS = 100000
-ROLLOUT_INTERVAL = 100
-LR = 0.001
-GAMMA = 0.99
+TOTAL_STEPS = 5000000
+ROLLOUT_INTERVAL = 512
+LR = 0.0001
+GAMMA = 0.9
 LAMBDA = 0.95
 CLIP_EPS = 0.2
 VALUE_COEF = 0.5
 ENTROPY_COEF = 0.01
-EPOCHS = 4
-MINIBATCH_SIZE = 32
+EPOCHS = 10
+MINIBATCH_SIZE = 64
 MAX_GRAD_NORM = 0.5
+FRAME_SKIP = 4
+
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
 def make_env():
     env = gym.make("SuperMarioBros-1-1-v0", render_mode="rgb_array")
     env = JoypadSpace(env, COMPLEX_MOVEMENT)
+    env = MaxAndSkipObservation(env, skip=FRAME_SKIP)
     env = GrayscaleObservation(env)
     env = ResizeObservation(env, (WIDTH, HEIGHT))
     env = FrameStackObservation(env, NUM_FRAMES)
