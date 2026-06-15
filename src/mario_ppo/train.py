@@ -23,6 +23,8 @@ SEED = 123
 TOTAL_STEPS = 100000
 ROLLOUT_INTERVAL = 100
 LR = 0.001
+GAMMA = 0.99
+LAMBDA = 0.95
 CLIP_EPS = 0.2
 VALUE_COEF = 0.5
 ENTROPY_COEF = 0.01
@@ -38,6 +40,27 @@ def make_env():
     env = ResizeObservation(env, (WIDTH, HEIGHT))
     env = FrameStackObservation(env, NUM_FRAMES)
     return env
+
+
+def compute_gae(buffer, last_value):
+    _, _, _, values, rewards, dones = buffer.get()
+
+    rollout_size = len(buffer)
+    advantages = torch.zeros(rollout_size)
+
+    gae = 0.0
+    # 後ろから計算していく
+    for t in reversed(range(rollout_size)):
+        next_value = last_value if t == rollout_size - 1 else values[t + 1]
+        # doneなら次状態の価値を0にする
+        not_done = 1.0 - dones[t]
+
+        delta = rewards[t] + GAMMA * next_value * not_done - values[t]
+        gae = delta + GAMMA * LAMBDA * not_done * gae
+        advantages[t] = gae
+
+    returns = advantages + values  # criticの学習対象
+    return advantages, returns
 
 
 def update_model(model, optimizer, criterion, buffer, advantages, returns):
