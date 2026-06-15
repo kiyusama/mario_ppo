@@ -1,4 +1,6 @@
 import torch
+import torch.nn as nn
+from torch.utils.tensorboard import SummaryWriter
 import numpy as np
 import gymnasium as gym
 import gym_super_mario_bros
@@ -15,6 +17,11 @@ WIDTH = 84
 HEIGHT = 84
 NUM_FRAMES = 4
 
+# ハイパーパラメータ
+TOTAL_EPISODES = 1000
+LR = 0.001
+SEED = 123
+
 
 def make_env():
     env = gym.make("SuperMarioBros-1-1-v0", render_mode="rgb_array")
@@ -26,7 +33,23 @@ def make_env():
 
 
 def train():
-    print(device)
+    env = make_env()
+    act_dim = env.action_space.n
+
+    model = ActorCriticCNN(NUM_FRAMES, act_dim, WIDTH, HEIGHT)
+    optimizer = torch.optim.Adam(model.parameters(), lr=LR)
+    criterion = nn.MSELoss()
+    buffer = RolloutBuffer()
+    writer = SummaryWriter()
+
+    steps = 0
+    episodes = 0
+    obs, _ = env.reset(seed=SEED)
+    while episodes < TOTAL_EPISODES:
+        episodes += 1
+
+    env.close()
+    writer.close()
 
 
 if __name__ == "__main__":
