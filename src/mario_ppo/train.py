@@ -1,5 +1,6 @@
 import torch
 import torch.nn as nn
+from torch.distributions import Categorical
 from torch.utils.tensorboard import SummaryWriter
 import numpy as np
 import gymnasium as gym
@@ -18,7 +19,7 @@ HEIGHT = 84
 NUM_FRAMES = 4
 
 # ハイパーパラメータ
-TOTAL_EPISODES = 1000
+TOTAL_STEPS = 100000
 LR = 0.001
 SEED = 123
 
@@ -45,8 +46,8 @@ def train():
     steps = 0
     episodes = 0
     obs, _ = env.reset(seed=SEED)
-    while episodes < TOTAL_EPISODES:
-        episodes += 1
+    while steps < TOTAL_STEPS:
+        steps += 1
 
     env.close()
     writer.close()
