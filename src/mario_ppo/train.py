@@ -4,6 +4,7 @@ from torch.distributions import Categorical
 from torch.utils.tensorboard import SummaryWriter
 import numpy as np
 from pathlib import Path
+from tqdm import tqdm
 import gymnasium as gym
 import gym_super_mario_bros
 from gym_super_mario_bros.actions import COMPLEX_MOVEMENT
@@ -131,6 +132,7 @@ def train():
     episodes = 0
 
     obs, _ = env.reset(seed=SEED)
+    pbar = tqdm(total=TOTAL_STEPS)
     while steps < TOTAL_STEPS:
         obs_tensor = torch.tensor(obs, dtype=torch.float32).to(device) / 255.0
 
@@ -169,7 +171,9 @@ def train():
             torch.save(model.state_dict(), save_path)
 
         steps += 1
+        pbar.update(1)
 
+    pbar.close()
     save_path = save_dir / f"model_{steps}.pth"
     torch.save(model.state_dict(), save_path)
 
