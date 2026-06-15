@@ -3,6 +3,7 @@ import torch.nn as nn
 from torch.distributions import Categorical
 from torch.utils.tensorboard import SummaryWriter
 import numpy as np
+from pathlib import Path
 import gymnasium as gym
 import gym_super_mario_bros
 from gym_super_mario_bros.actions import COMPLEX_MOVEMENT
@@ -26,6 +27,7 @@ NUM_FRAMES = 4
 SEED = 123
 TOTAL_STEPS = 5000000
 ROLLOUT_INTERVAL = 512
+SAVE_INTERVAL = 10000
 LR = 0.0001
 GAMMA = 0.9
 LAMBDA = 0.95
@@ -121,8 +123,13 @@ def train():
     buffer = RolloutBuffer()
     writer = SummaryWriter()
 
+    # モデルの重み保存先
+    save_dir = Path("models")
+    save_dir.mkdir(exist_ok=True)
+
     steps = 0
     episodes = 0
+
     obs, _ = env.reset(seed=SEED)
     while steps < TOTAL_STEPS:
         obs_tensor = torch.tensor(obs, dtype=torch.float32).to(device) / 255.0
@@ -156,7 +163,15 @@ def train():
             update_model(model, optimizer, criterion, buffer, advantages, returns)
             buffer.clear()
 
+        # 重みの保存
+        if (steps + 1) % SAVE_INTERVAL == 0:
+            save_path = save_dir / f"model_{steps + 1}.pth"
+            torch.save(model.state_dict(), save_path)
+
         steps += 1
+
+    save_path = save_dir / f"model_{steps}.pth"
+    torch.save(model.state_dict(), save_path)
 
     env.close()
     writer.close()
