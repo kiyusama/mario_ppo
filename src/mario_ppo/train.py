@@ -19,10 +19,10 @@ HEIGHT = 84
 NUM_FRAMES = 4
 
 # ハイパーパラメータ
+SEED = 123
 TOTAL_STEPS = 100000
 ROLLOUT_INTERVAL = 100
 LR = 0.001
-SEED = 123
 
 
 def make_env():
@@ -52,20 +52,30 @@ def train():
     episodes = 0
     obs, _ = env.reset(seed=SEED)
     while steps < TOTAL_STEPS:
-        obs_tensor = torch.tensor(obs, dtype=torch.float32)
+        obs_tensor = torch.tensor(obs, dtype=torch.float32).unsqueeze(0)
 
         # actionの選択
         with torch.no_grad():
             logits, value = model(obs_tensor)
-            dist = Categorical(logits=logits)
-            action = dist.sample()
-            log_prob = dist.log_prob(action)
+        dist = Categorical(logits=logits)
+        action = dist.sample()
+        log_prob = dist.log_prob(action)
 
-        obs, reward, terminated, truncated, _ = env.step(action)
+        next_obs, reward, terminated, truncated, _ = env.step(action.item())
+        done = terminated or truncated
 
-        if steps % ROLLOUT_INTERVAL == 0:
-            update_model()
+        # bufferに保存
+        buffer.add(obs, action, log_prob, reward, value, done)
+
+        if done:
+            obs, _ = env.reset()
+
+        # 一定のstepが貯まったら更新
+        if (steps + 1) % ROLLOUT_INTERVAL == 0:
+            update_model(model, optimizer)
             buffer.clear()
+
+        obs = next_obs
 
         steps += 1
 

@@ -19,14 +19,14 @@ class RolloutBuffer:
         self.dones.append(done)
 
     def get(self):
-        return {
+        return (
             torch.stack(self.obs),
             torch.stack(self.actions),
             torch.stack(self.log_probs),
             torch.tensor(self.rewards, dtype=torch.float32),
             torch.tensor(self.values, dtype=torch.float32),
             torch.tensor(self.dones, dtype=torch.float32),
-        }
+        )
 
     def clear(self):
         self.obs.clear()
