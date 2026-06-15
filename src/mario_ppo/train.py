@@ -117,7 +117,7 @@ def train():
     episodes = 0
     obs, _ = env.reset(seed=SEED)
     while steps < TOTAL_STEPS:
-        obs_tensor = torch.tensor(obs, dtype=torch.float32).to(device)
+        obs_tensor = torch.tensor(obs, dtype=torch.float32).to(device) / 255.0
 
         # actionの選択
         with torch.no_grad():
@@ -141,7 +141,7 @@ def train():
         if (steps + 1) % ROLLOUT_INTERVAL == 0:
             # 最後のvalueを出す
             with torch.no_grad():
-                next_obs_tensor = torch.tensor(obs, dtype=torch.float32).to(device)
+                next_obs_tensor = torch.tensor(obs, dtype=torch.float32).to(device) / 255.0
                 _, last_value = model(next_obs_tensor.unsqueeze(0))
 
             advantages, returns = compute_gae(buffer, last_value.squeeze())
