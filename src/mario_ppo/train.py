@@ -1,15 +1,32 @@
 import torch
+import numpy as np
 import gymnasium as gym
 import gym_super_mario_bros
-from nes_py.wrappers import JoypadSpace
 from gym_super_mario_bros.actions import COMPLEX_MOVEMENT
+from gymnasium.wrappers import FrameStackObservation, GrayscaleObservation, ResizeObservation
+from nes_py.wrappers import JoypadSpace
+
 from mario_ppo.model import ActorCriticCNN
 from mario_ppo.buffer import RolloutBuffer
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
+WIDTH = 84
+HEIGHT = 84
+NUM_FRAMES = 4
+
+
+def make_env():
+    env = gym.make("SuperMarioBros-1-1-v0", render_mode="rgb_array")
+    env = JoypadSpace(env, COMPLEX_MOVEMENT)
+    env = GrayscaleObservation(env)
+    env = ResizeObservation(env, (WIDTH, HEIGHT))
+    env = FrameStackObservation(env, NUM_FRAMES)
+    return env
+
 
 def train():
+    print(device)
 
 
 if __name__ == "__main__":
