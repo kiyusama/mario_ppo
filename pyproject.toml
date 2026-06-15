@@ -29,6 +29,7 @@ build-backend = "hatchling.build"
 
 [tool.poe.tasks]
 run = "python -m mario_ppo.train"
+watch = "python -m mario_ppo.watch"
 tb = "tensorboard --logdir logs"
 lint = "ruff check . --fix"
 format = "ruff format ."
