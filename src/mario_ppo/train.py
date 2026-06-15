@@ -20,6 +20,7 @@ NUM_FRAMES = 4
 
 # ハイパーパラメータ
 TOTAL_STEPS = 100000
+ROLLOUT_INTERVAL = 100
 LR = 0.001
 SEED = 123
 
@@ -31,6 +32,10 @@ def make_env():
     env = ResizeObservation(env, (WIDTH, HEIGHT))
     env = FrameStackObservation(env, NUM_FRAMES)
     return env
+
+
+def update_model(model, optimizer):
+    optimizer.zero_grad()
 
 
 def train():
@@ -47,6 +52,21 @@ def train():
     episodes = 0
     obs, _ = env.reset(seed=SEED)
     while steps < TOTAL_STEPS:
+        obs_tensor = torch.tensor(obs, dtype=torch.float32)
+
+        # actionの選択
+        with torch.no_grad():
+            logits, value = model(obs_tensor)
+            dist = Categorical(logits=logits)
+            action = dist.sample()
+            log_prob = dist.log_prob(action)
+
+        obs, reward, terminated, truncated, _ = env.step(action)
+
+        if steps % ROLLOUT_INTERVAL == 0:
+            update_model()
+            buffer.clear()
+
         steps += 1
 
     env.close()
