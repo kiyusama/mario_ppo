@@ -10,7 +10,7 @@ class RolloutBuffer:
         self.rewards = []
         self.dones = []
 
-    def add(self, obs, action, log_prob, reward, value, done):
+    def add(self, obs, action, log_prob, value, reward, done):
         self.obs.append(obs)
         self.actions.append(action)
         self.log_probs.append(log_prob)

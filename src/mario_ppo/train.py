@@ -23,6 +23,12 @@ SEED = 123
 TOTAL_STEPS = 100000
 ROLLOUT_INTERVAL = 100
 LR = 0.001
+CLIP_EPS = 0.2
+VALUE_COEF = 0.5
+ENTROPY_COEF = 0.01
+EPOCHS = 4
+MINIBATCH_SIZE = 32
+MAX_GRAD_NORM = 0.5
 
 
 def make_env():
@@ -34,8 +40,42 @@ def make_env():
     return env
 
 
-def update_model(model, optimizer):
-    optimizer.zero_grad()
+def update_model(model, optimizer, criterion, buffer, advantages, returns):
+    obs, actions, old_log_probs, _, _, _ = buffer.get()
+
+    # advantageの正規化
+    advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
+
+    rollout_size = len(buffer)
+
+    # EPOCHS回のミニバッチ学習
+    for _ in range(EPOCHS):
+        indices = torch.randperm(rollout_size)
+        for start in range(0, rollout_size, MINIBATCH_SIZE):
+            mb = indices[start : start + MINIBATCH_SIZE]
+
+            logits, values = model(obs[mb])
+            dist = Categorical(logits=logits)
+            new_log_probs = dist.log_prob(actions[mb])
+            entropy = dist.entropy().mean()
+            values = values.squeeze(-1)
+
+            # actorの損失
+            ratio = torch.exp(new_log_probs - old_log_probs[mb])
+            surr1 = ratio * advantages[mb]
+            surr2 = torch.clamp(ratio, 1 - CLIP_EPS, 1 + CLIP_EPS) * advantages[mb]
+            actor_loss = -torch.min(surr1, surr2).mean()
+
+            # criticの損失
+            critic_loss = criterion(values, returns[mb])
+
+            loss = actor_loss + VALUE_COEF * critic_loss - ENTROPY_COEF * entropy
+
+            # 更新
+            optimizer.zero_grad()
+            loss.backward()
+            nn.utils.clip_grad_norm_(model.parameters(), MAX_GRAD_NORM)
+            optimizer.step()
 
 
 def train():
@@ -74,7 +114,7 @@ def train():
 
         # 一定のstepが貯まったら更新
         if (steps + 1) % ROLLOUT_INTERVAL == 0:
-            update_model(model, optimizer)
+            # update_model(model, optimizer)
             buffer.clear()
 
         steps += 1
