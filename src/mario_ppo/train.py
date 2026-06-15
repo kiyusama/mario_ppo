@@ -44,9 +44,11 @@ def make_env():
 
 def compute_gae(buffer, last_value):
     _, _, _, values, rewards, dones = buffer.get()
+    rewards = rewards.to(device)
+    dones = dones.to(device)
 
     rollout_size = len(buffer)
-    advantages = torch.zeros(rollout_size)
+    advantages = torch.zeros(rollout_size, device=device)
 
     gae = 0.0
     # 後ろから計算していく
@@ -105,7 +107,7 @@ def train():
     env = make_env()
     act_dim = env.action_space.n
 
-    model = ActorCriticCNN(NUM_FRAMES, act_dim, WIDTH, HEIGHT)
+    model = ActorCriticCNN(NUM_FRAMES, act_dim, WIDTH, HEIGHT).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=LR)
     criterion = nn.MSELoss()
     buffer = RolloutBuffer()
@@ -115,7 +117,7 @@ def train():
     episodes = 0
     obs, _ = env.reset(seed=SEED)
     while steps < TOTAL_STEPS:
-        obs_tensor = torch.tensor(obs, dtype=torch.float32)
+        obs_tensor = torch.tensor(obs, dtype=torch.float32).to(device)
 
         # actionの選択
         with torch.no_grad():
@@ -137,7 +139,13 @@ def train():
 
         # 一定のstepが貯まったら更新
         if (steps + 1) % ROLLOUT_INTERVAL == 0:
-            # update_model(model, optimizer)
+            # 最後のvalueを出す
+            with torch.no_grad():
+                next_obs_tensor = torch.tensor(obs, dtype=torch.float32).to(device)
+                _, last_value = model(next_obs_tensor.unsqueeze(0))
+
+            advantages, returns = compute_gae(buffer, last_value.squeeze())
+            update_model(model, optimizer, criterion, buffer, advantages, returns)
             buffer.clear()
 
         steps += 1
