@@ -52,11 +52,11 @@ def train():
     episodes = 0
     obs, _ = env.reset(seed=SEED)
     while steps < TOTAL_STEPS:
-        obs_tensor = torch.tensor(obs, dtype=torch.float32).unsqueeze(0)
+        obs_tensor = torch.tensor(obs, dtype=torch.float32)
 
         # actionの選択
         with torch.no_grad():
-            logits, value = model(obs_tensor)
+            logits, value = model(obs_tensor.unsqueeze(0))
         dist = Categorical(logits=logits)
         action = dist.sample()
         log_prob = dist.log_prob(action)
@@ -65,7 +65,9 @@ def train():
         done = terminated or truncated
 
         # bufferに保存
-        buffer.add(obs, action, log_prob, reward, value, done)
+        buffer.add(obs_tensor, action.squeeze(), log_prob.squeeze(), value.squeeze(), reward, done)
+
+        obs = next_obs
 
         if done:
             obs, _ = env.reset()
@@ -74,8 +76,6 @@ def train():
         if (steps + 1) % ROLLOUT_INTERVAL == 0:
             update_model(model, optimizer)
             buffer.clear()
-
-        obs = next_obs
 
         steps += 1
 

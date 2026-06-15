@@ -6,16 +6,16 @@ class RolloutBuffer:
         self.obs = []
         self.actions = []
         self.log_probs = []
-        self.rewards = []
         self.values = []
+        self.rewards = []
         self.dones = []
 
     def add(self, obs, action, log_prob, reward, value, done):
         self.obs.append(obs)
         self.actions.append(action)
         self.log_probs.append(log_prob)
-        self.rewards.append(reward)
         self.values.append(value)
+        self.rewards.append(reward)
         self.dones.append(done)
 
     def get(self):
@@ -23,8 +23,8 @@ class RolloutBuffer:
             torch.stack(self.obs),
             torch.stack(self.actions),
             torch.stack(self.log_probs),
+            torch.stack(self.values),
             torch.tensor(self.rewards, dtype=torch.float32),
-            torch.tensor(self.values, dtype=torch.float32),
             torch.tensor(self.dones, dtype=torch.float32),
         )
 
@@ -32,8 +32,8 @@ class RolloutBuffer:
         self.obs.clear()
         self.actions.clear()
         self.log_probs.clear()
-        self.rewards.clear()
         self.values.clear()
+        self.rewards.clear()
         self.dones.clear()
 
     def __len__(self):
