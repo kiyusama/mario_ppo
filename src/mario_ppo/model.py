@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 
-HIDDEN_SIZE = 128
+HIDDEN_SIZE = 512
 
 
 class ActorCriticCNN(nn.Module):
@@ -11,6 +11,8 @@ class ActorCriticCNN(nn.Module):
             nn.Conv2d(num_frames, 32, kernel_size=8, stride=4),
             nn.ReLU(),
             nn.Conv2d(32, 64, kernel_size=4, stride=2),
+            nn.ReLU(),
+            nn.Conv2d(64, 64, kernel_size=3, stride=1),
             nn.ReLU(),
             nn.Flatten(),
         )
