@@ -177,8 +177,13 @@ def train():
             action = dist.sample()
             log_prob = dist.log_prob(action)
 
-            next_obs, reward, terminated, truncated, _ = envs.step(action.cpu().numpy())
+            next_obs, reward, terminated, truncated, info = envs.step(action.cpu().numpy())
             done = np.logical_or(terminated, truncated)
+
+            # ステージクリアしたら表示
+            if "flag_get" in info:
+                for i in np.nonzero(info["flag_get"])[0]:
+                    tqdm.write(f"CLEAR!  env={i}  step={steps}")
 
             # bufferに保存
             buffer.add(
