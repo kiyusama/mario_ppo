@@ -26,18 +26,17 @@ NUM_FRAMES = 4
 
 # ハイパーパラメータ
 SEED = 123
-NUM_ENVS = 8                       
+NUM_ENVS = 8
 TOTAL_STEPS = 5000000
-ROLLOUT_INTERVAL = 512            
-SAVE_INTERVAL = 100000
+ROLLOUT_INTERVAL = 512
 LR = 0.0001
-GAMMA = 0.99
+GAMMA = 0.9
 LAMBDA = 0.95
 CLIP_EPS = 0.2
 VALUE_COEF = 0.5
-ENTROPY_COEF = 0.01
+ENTROPY_COEF = 0.02
 EPOCHS = 10
-MINIBATCH_SIZE = 64
+MINIBATCH_SIZE = 256
 MAX_GRAD_NORM = 0.5
 FRAME_SKIP = 4
 
@@ -143,7 +142,7 @@ def update_model(model, optimizer, criterion, buffer, advantages, returns):
 def train():
     envs = make_vec_envs()
     act_dim = envs.single_action_space.n
-    obs_shape = envs.single_observation_space.shape 
+    obs_shape = envs.single_observation_space.shape
 
     model = ActorCriticCNN(NUM_FRAMES, act_dim, WIDTH, HEIGHT).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=LR)
@@ -151,10 +150,18 @@ def train():
     buffer = RolloutBuffer(ROLLOUT_INTERVAL, NUM_ENVS, obs_shape, device)
     writer = SummaryWriter(log_dir="logs")
 
+    # LRのスケジューラ
+    num_updates = TOTAL_STEPS // (NUM_ENVS * ROLLOUT_INTERVAL)
+    scheduler = torch.optim.lr_scheduler.LinearLR(
+        optimizer,
+        start_factor=1.0,
+        end_factor=0.0,
+        total_iters=num_updates,
+    )
+
     # モデルの重み保存先
     save_dir = Path("models")
     save_dir.mkdir(exist_ok=True)
-
 
     steps = 0
     obs, _ = envs.reset(seed=SEED)
@@ -176,7 +183,10 @@ def train():
             # bufferに保存
             buffer.add(
                 step,
-                obs_tensor, action, log_prob, value.squeeze(-1),
+                obs_tensor,
+                action,
+                log_prob,
+                value.squeeze(-1),
                 torch.as_tensor(reward, dtype=torch.float32, device=device),
                 torch.as_tensor(done, dtype=torch.float32, device=device),
             )
@@ -185,7 +195,7 @@ def train():
             steps += NUM_ENVS
             pbar.update(NUM_ENVS)
 
-        # 更新 
+        # 更新
         # 最後のvalueを出す
         with torch.no_grad():
             next_obs_tensor = torch.tensor(obs, dtype=torch.float32, device=device) / 255.0
@@ -193,12 +203,12 @@ def train():
 
         advantages, returns = compute_gae(buffer, last_value.squeeze(-1))
         losses = update_model(model, optimizer, criterion, buffer, advantages, returns)
+        scheduler.step()  # 1更新ごとに LR を1段下げる
 
         # 学習の損失をログに
         writer.add_scalar("loss/actor", losses["actor_loss"], steps)
         writer.add_scalar("loss/critic", losses["critic_loss"], steps)
         writer.add_scalar("loss/entropy", losses["entropy"], steps)
-
 
     pbar.close()
     torch.save(model.state_dict(), save_dir / f"model_{steps}.pth")

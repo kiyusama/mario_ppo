@@ -1,6 +1,6 @@
 from pathlib import Path
 import gymnasium as gym
-import gym_super_mario_bros  
+import gym_super_mario_bros
 import torch
 from gym_super_mario_bros.actions import SIMPLE_MOVEMENT
 from gymnasium.wrappers import (
@@ -20,7 +20,7 @@ NUM_FRAMES = 4
 
 SEED = 123
 FRAME_SKIP = 4
-EPISODES=100
+EPISODES = 100
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -35,11 +35,9 @@ def make_env():
     return env
 
 
-
 def watch():
     env = make_env()
     act_dim = env.action_space.n
-    
 
     model = ActorCriticCNN(NUM_FRAMES, act_dim, WIDTH, HEIGHT).to(device)
     model_path = Path("models/model_5000000.pth")
@@ -59,10 +57,11 @@ def watch():
 
             obs, _, terminated, truncated, _ = env.step(action.item())
             done = terminated or truncated
-            
+
             env.render()
 
     env.close()
+
 
 if __name__ == "__main__":
     watch()

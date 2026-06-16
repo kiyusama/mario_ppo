@@ -1,5 +1,6 @@
 import torch
 
+
 class RolloutBuffer:
     def __init__(self, rollout_size, num_envs, obs_shape, device):
         self.obs = torch.zeros((rollout_size, num_envs) + tuple(obs_shape), device=device)
