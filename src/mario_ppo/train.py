@@ -44,7 +44,7 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
 def make_env():
-    env = gym.make("SuperMarioBros-1-1-v0", render_mode="rgb_array")
+    env = gym.make("SuperMarioBros-1-1-v0", render_mode="human")
     env = JoypadSpace(env, SIMPLE_MOVEMENT)
     env = MaxAndSkipObservation(env, skip=FRAME_SKIP)
     env = GrayscaleObservation(env)
@@ -54,30 +54,27 @@ def make_env():
 
 
 def compute_gae(buffer, last_value):
-    _, _, _, values, rewards, dones = buffer.get()
-    rewards = rewards.to(device)
-    dones = dones.to(device)
-
+    advantages = torch.zeros_like(buffer.values)
     rollout_size = len(buffer)
-    advantages = torch.zeros(rollout_size, device=device)
-
     gae = 0.0
     # 後ろから計算していく
     for t in reversed(range(rollout_size)):
-        next_value = last_value if t == rollout_size - 1 else values[t + 1]
+        next_value = last_value if t == rollout_size - 1 else buffer.values[t + 1]
         # doneなら次状態の価値を0にする
-        not_done = 1.0 - dones[t]
+        not_done = 1.0 - buffer.dones[t]
 
-        delta = rewards[t] + GAMMA * next_value * not_done - values[t]
+        delta = buffer.rewards[t] + GAMMA * next_value * not_done - buffer.values[t]
         gae = delta + GAMMA * LAMBDA * not_done * gae
         advantages[t] = gae
 
-    returns = advantages + values  # criticの学習対象
+    returns = advantages + buffer.values  # criticの学習対象
     return advantages, returns
 
 
 def update_model(model, optimizer, criterion, buffer, advantages, returns):
-    obs, actions, old_log_probs, _, _, _ = buffer.get()
+    obs = buffer.obs
+    actions = buffer.actions
+    old_log_probs = buffer.log_probs
 
     # advantageの正規化
     advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
@@ -134,11 +131,12 @@ def update_model(model, optimizer, criterion, buffer, advantages, returns):
 def train():
     env = make_env()
     act_dim = env.action_space.n
+    obs_shape = env.observation_space.shape  
 
     model = ActorCriticCNN(NUM_FRAMES, act_dim, WIDTH, HEIGHT).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=LR)
     criterion = nn.MSELoss()
-    buffer = RolloutBuffer()
+    buffer = RolloutBuffer(ROLLOUT_INTERVAL, obs_shape, device)
     writer = SummaryWriter(log_dir="logs")
 
     # モデルの重み保存先
@@ -164,11 +162,15 @@ def train():
         next_obs, reward, terminated, truncated, _ = env.step(action.item())
         done = terminated or truncated
 
-        # bufferに保存
-        buffer.add(obs_tensor, action.squeeze(), log_prob.squeeze(), value.squeeze(), reward, done)
+        # bufferに保存 (ロールアウト内の位置に直接書き込む)
+        buffer.add(
+            steps % ROLLOUT_INTERVAL,
+            obs_tensor, action.squeeze(), log_prob.squeeze(), value.squeeze(), reward, done,
+        )
 
         obs = next_obs
         ep_reward += reward
+
 
         if done:
             # エピソードの結果をログ
@@ -185,7 +187,6 @@ def train():
 
             advantages, returns = compute_gae(buffer, last_value.squeeze())
             losses = update_model(model, optimizer, criterion, buffer, advantages, returns)
-            buffer.clear()
 
             # 学習の損失をログに
             writer.add_scalar("loss/actor", losses["actor_loss"], steps)

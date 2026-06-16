@@ -1,40 +1,21 @@
 import torch
 
-
 class RolloutBuffer:
-    def __init__(self):
-        self.obs = []
-        self.actions = []
-        self.log_probs = []
-        self.values = []
-        self.rewards = []
-        self.dones = []
+    def __init__(self, rollout_size, obs_shape, device):
+        self.obs = torch.zeros((rollout_size,) + tuple(obs_shape), device=device)
+        self.actions = torch.zeros(rollout_size, dtype=torch.long, device=device)
+        self.log_probs = torch.zeros(rollout_size, device=device)
+        self.values = torch.zeros(rollout_size, device=device)
+        self.rewards = torch.zeros(rollout_size, device=device)
+        self.dones = torch.zeros(rollout_size, device=device)
 
-    def add(self, obs, action, log_prob, value, reward, done):
-        self.obs.append(obs)
-        self.actions.append(action)
-        self.log_probs.append(log_prob)
-        self.values.append(value)
-        self.rewards.append(reward)
-        self.dones.append(done)
-
-    def get(self):
-        return (
-            torch.stack(self.obs),
-            torch.stack(self.actions),
-            torch.stack(self.log_probs),
-            torch.stack(self.values),
-            torch.tensor(self.rewards, dtype=torch.float32),
-            torch.tensor(self.dones, dtype=torch.float32),
-        )
-
-    def clear(self):
-        self.obs.clear()
-        self.actions.clear()
-        self.log_probs.clear()
-        self.values.clear()
-        self.rewards.clear()
-        self.dones.clear()
+    def add(self, step, obs, action, log_prob, value, reward, done):
+        self.obs[step] = obs
+        self.actions[step] = action
+        self.log_probs[step] = log_prob
+        self.values[step] = value
+        self.rewards[step] = reward
+        self.dones[step] = done
 
     def __len__(self):
-        return len(self.obs)
+        return self.obs.shape[0]
