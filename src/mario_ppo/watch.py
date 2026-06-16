@@ -1,6 +1,5 @@
 from pathlib import Path
 import gymnasium as gym
-import gym_super_mario_bros
 import torch
 from gym_super_mario_bros.actions import SIMPLE_MOVEMENT
 from gymnasium.wrappers import (

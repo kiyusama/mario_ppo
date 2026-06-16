@@ -6,7 +6,6 @@ import numpy as np
 from pathlib import Path
 from tqdm import tqdm
 import gymnasium as gym
-import gym_super_mario_bros
 from gym_super_mario_bros.actions import SIMPLE_MOVEMENT
 from gymnasium.wrappers import (
     FrameStackObservation,
@@ -181,9 +180,9 @@ def train():
             done = np.logical_or(terminated, truncated)
 
             # ステージクリアしたら表示
-            if "flag_get" in info:
-                for i in np.nonzero(info["flag_get"])[0]:
-                    tqdm.write(f"CLEAR!  env={i}  step={steps}")
+            if info["flag_get"].any():
+                tqdm.write(f"CLEAR! step={steps}")
+                torch.save(model.state_dict(), save_dir / f"model_elite_{steps}.pth")
 
             # bufferに保存
             buffer.add(
