@@ -144,8 +144,6 @@ def train():
     save_dir.mkdir(exist_ok=True)
 
     steps = 0
-    episodes = 0
-    ep_reward = 0.0
 
     obs, _ = env.reset(seed=SEED)
     pbar = tqdm(total=TOTAL_STEPS)
@@ -169,13 +167,8 @@ def train():
         )
 
         obs = next_obs
-        ep_reward += reward
-
 
         if done:
-            # エピソードの結果をログ
-            writer.add_scalar("episode/reward", ep_reward, steps)
-            ep_reward = 0.0
             obs, _ = env.reset()
 
         # 一定のstepが貯まったら更新
