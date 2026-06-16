@@ -23,5 +23,6 @@
     "--shm-size",
     "8gb"
   ],
-  "postCreateCommand": "uv sync && uv run pre-commit install"
+  "remoteUser": "ubuntu",
+  "postCreateCommand": "sudo chown -R ubuntu:ubuntu /workspaces && uv sync && uv run pre-commit install"
 }
