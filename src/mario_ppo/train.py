@@ -84,6 +84,12 @@ def update_model(model, optimizer, criterion, buffer, advantages, returns):
 
     rollout_size = len(buffer)
 
+    # ログ用の損失
+    total_actor_loss = 0.0
+    total_critic_loss = 0.0
+    total_entropy = 0.0
+    num_updates = 0
+
     # EPOCHS回のミニバッチ学習
     for _ in range(EPOCHS):
         indices = torch.randperm(rollout_size)
@@ -113,6 +119,17 @@ def update_model(model, optimizer, criterion, buffer, advantages, returns):
             nn.utils.clip_grad_norm_(model.parameters(), MAX_GRAD_NORM)
             optimizer.step()
 
+            total_actor_loss += actor_loss.item()
+            total_critic_loss += critic_loss.item()
+            total_entropy += entropy.item()
+            num_updates += 1
+
+    return {
+        "actor_loss": total_actor_loss / num_updates,
+        "critic_loss": total_critic_loss / num_updates,
+        "entropy": total_entropy / num_updates,
+    }
+
 
 def train():
     env = make_env()
@@ -122,7 +139,7 @@ def train():
     optimizer = torch.optim.Adam(model.parameters(), lr=LR)
     criterion = nn.MSELoss()
     buffer = RolloutBuffer()
-    writer = SummaryWriter()
+    writer = SummaryWriter(log_dir="logs")
 
     # モデルの重み保存先
     save_dir = Path("models")
@@ -130,6 +147,7 @@ def train():
 
     steps = 0
     episodes = 0
+    ep_reward = 0.0
 
     obs, _ = env.reset(seed=SEED)
     pbar = tqdm(total=TOTAL_STEPS)
@@ -150,8 +168,12 @@ def train():
         buffer.add(obs_tensor, action.squeeze(), log_prob.squeeze(), value.squeeze(), reward, done)
 
         obs = next_obs
+        ep_reward += reward
 
         if done:
+            # エピソードの結果をログ
+            writer.add_scalar("episode/reward", ep_reward, steps)
+            ep_reward = 0.0
             obs, _ = env.reset()
 
         # 一定のstepが貯まったら更新
@@ -162,8 +184,13 @@ def train():
                 _, last_value = model(next_obs_tensor.unsqueeze(0))
 
             advantages, returns = compute_gae(buffer, last_value.squeeze())
-            update_model(model, optimizer, criterion, buffer, advantages, returns)
+            losses = update_model(model, optimizer, criterion, buffer, advantages, returns)
             buffer.clear()
+
+            # 学習の損失をログに
+            writer.add_scalar("loss/actor", losses["actor_loss"], steps)
+            writer.add_scalar("loss/critic", losses["critic_loss"], steps)
+            writer.add_scalar("loss/entropy", losses["entropy"], steps)
 
         # 重みの保存
         if (steps + 1) % SAVE_INTERVAL == 0:
