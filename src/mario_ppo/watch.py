@@ -2,7 +2,7 @@ from pathlib import Path
 import gymnasium as gym
 import gym_super_mario_bros  
 import torch
-from gym_super_mario_bros.actions import COMPLEX_MOVEMENT
+from gym_super_mario_bros.actions import SIMPLE_MOVEMENT
 from gymnasium.wrappers import (
     FrameStackObservation,
     GrayscaleObservation,
@@ -27,7 +27,7 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 def make_env():
     env = gym.make("SuperMarioBros-1-1-v0", render_mode="human")
-    env = JoypadSpace(env, COMPLEX_MOVEMENT)
+    env = JoypadSpace(env, SIMPLE_MOVEMENT)
     env = MaxAndSkipObservation(env, skip=FRAME_SKIP)
     env = GrayscaleObservation(env)
     env = ResizeObservation(env, (WIDTH, HEIGHT))
