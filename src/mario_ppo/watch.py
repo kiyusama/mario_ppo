@@ -1,3 +1,4 @@
+import time
 from pathlib import Path
 import gymnasium as gym
 import torch
@@ -20,6 +21,8 @@ NUM_FRAMES = 4
 SEED = 123
 FRAME_SKIP = 4
 EPISODES = 100
+FPS = 60.0
+STEP_DURATION = FRAME_SKIP / FPS
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -39,7 +42,7 @@ def watch():
     act_dim = env.action_space.n
 
     model = ActorCriticCNN(NUM_FRAMES, act_dim, WIDTH, HEIGHT).to(device)
-    model_path = Path("models/model_5000000.pth")
+    model_path = Path("models/model_5001216.pth")
     model.load_state_dict(torch.load(model_path))
     model.eval()
 
@@ -58,6 +61,7 @@ def watch():
             done = terminated or truncated
 
             env.render()
+            time.sleep(STEP_DURATION)
 
     env.close()
 
